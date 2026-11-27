@@ -80,11 +80,16 @@ const builderCanvas = $<HTMLCanvasElement>('pcb-builder-canvas');
 const builder = new WebPCBBuilderEngine(builderCanvas, refreshBuilderPanels);
 
 function resizeBuilderCanvas() {
-  const rect = builderCanvas.parentElement?.getBoundingClientRect();
-  if (!rect || rect.width < 40 || rect.height < 40) return;
-  builderCanvas.width = Math.floor(rect.width);
-  builderCanvas.height = Math.floor(rect.height);
-  builder.render();
+  const host = builderCanvas.parentElement;
+  if (!host) return;
+  const rect = host.getBoundingClientRect();
+  if (rect.width < 40 || rect.height < 40) return;
+  builder.resize(rect.width, rect.height);
+}
+
+const builderRO = new ResizeObserver(() => resizeBuilderCanvas());
+if (builderCanvas.parentElement) {
+  builderRO.observe(builderCanvas.parentElement);
 }
 
 // Populate Component Library Palette
@@ -198,6 +203,8 @@ $('sel-trace-net').addEventListener('change', (e) => {
 });
 $('b-btn-rotate').addEventListener('click', () => builder.rotateSelected());
 $('b-btn-undo').addEventListener('click', () => builder.undo());
+$('b-btn-zout').addEventListener('click', () => builder.zoomBy(0.8));
+$('b-btn-zin').addEventListener('click', () => builder.zoomBy(1.25));
 $('b-btn-fit').addEventListener('click', () => builder.resetCamera());
 
 // Right Property Inspector Form

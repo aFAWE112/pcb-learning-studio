@@ -234,14 +234,14 @@ html, body, .app-shell {
 }
 
 .floating-toolbar {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-  z-index: 15; display: flex; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: 14px;
-  background: rgba(12, 17, 30, 0.88);
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  z-index: 15; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 5px 9px; border-radius: 12px;
+  background: rgba(12, 17, 30, 0.90);
   backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-  max-width: calc(100% - 24px); flex-wrap: wrap;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  max-width: calc(100% - 20px); flex-wrap: wrap;
 }
 .tool-group { display: flex; align-items: center; gap: 4px; }
 .tool-divider { width: 1px; height: 22px; background: var(--border); }
@@ -472,5 +472,6 @@ input[type="range"] { width: 100%; accent-color: var(--cyan); }
 
 @media (max-width: 1120px) {
   .builder-layout, .labs-layout, .academy-grid { grid-template-columns: 1fr; overflow-y: auto; }
+  .builder-canvas-stage { min-height: 580px; }
   .stage-bar { grid-template-columns: 1fr 1fr; }
 }

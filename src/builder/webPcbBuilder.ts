@@ -329,10 +329,14 @@ export class WebPCBBuilderEngine {
   hoverMm = { x: 0, y: 0 };
   snappedPad: { x: number; y: number; label: string } | null = null;
 
-  // Viewport Camera (Zoom & Pan)
-  zoom = 13.5; // pixels per mm
+  // Viewport Camera (Zoom & Pan in CSS pixels, HiDPI crisp rendering!)
+  cssW = 900;
+  cssH = 600;
+  dpr = 1;
+  zoom = 11.0; // CSS pixels per mm
   panX = 0;
-  panY = 0;
+  panY = 22;
+  private hasFitted = false;
   private isDraggingComp = false;
   private dragOffsetMm = { x: 0, y: 0 };
   private isPanning = false;
@@ -345,6 +349,22 @@ export class WebPCBBuilderEngine {
     this.onUpdate = onUpdate;
     this._bindEvents();
     this.loadPreset('mosfet-driver');
+  }
+
+  /** Syncs backing bitmap to exact CSS pixel size * devicePixelRatio (zero stretch, crisp Retina!) */
+  resize(cssWidth: number, cssHeight: number) {
+    if (cssWidth < 40 || cssHeight < 40) return;
+    this.cssW = Math.floor(cssWidth);
+    this.cssH = Math.floor(cssHeight);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.floor(this.cssW * this.dpr);
+    this.canvas.height = Math.floor(this.cssH * this.dpr);
+    if (!this.hasFitted) {
+      this.hasFitted = true;
+      this.resetCamera();
+    } else {
+      this.render();
+    }
   }
 
   private _saveUndo() {
@@ -378,17 +398,17 @@ export class WebPCBBuilderEngine {
 
   screenToMm(clientX: number, clientY: number) {
     const rect = this.canvas.getBoundingClientRect();
-    const sx = (clientX - rect.left) * (this.canvas.width / Math.max(1, rect.width));
-    const sy = (clientY - rect.top) * (this.canvas.height / Math.max(1, rect.height));
-    const cx = this.canvas.width / 2 + this.panX;
-    const cy = this.canvas.height / 2 + this.panY;
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const cx = this.cssW / 2 + this.panX;
+    const cy = this.cssH / 2 + this.panY;
     return { x: (sx - cx) / this.zoom, y: (sy - cy) / this.zoom };
   }
 
   mmToScreen(mx: number, my: number) {
     return {
-      x: this.canvas.width / 2 + this.panX + mx * this.zoom,
-      y: this.canvas.height / 2 + this.panY + my * this.zoom,
+      x: this.cssW / 2 + this.panX + mx * this.zoom,
+      y: this.cssH / 2 + this.panY + my * this.zoom,
     };
   }
 
@@ -476,7 +496,7 @@ export class WebPCBBuilderEngine {
       (e) => {
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.12 : 0.89;
-        this.zoom = Math.max(6, Math.min(34, this.zoom * factor));
+        this.zoom = Math.max(2.0, Math.min(48, this.zoom * factor));
         this.render();
       },
       { passive: false }
@@ -681,13 +701,17 @@ export class WebPCBBuilderEngine {
     }
   }
 
+  zoomBy(factor: number) {
+    this.zoom = Math.max(2.0, Math.min(48, this.zoom * factor));
+    this.render();
+  }
+
   resetCamera() {
-    this.zoom = Math.min(
-      (this.canvas.width * 0.78) / this.boardW,
-      (this.canvas.height * 0.78) / this.boardH
-    );
+    const usableW = Math.max(200, this.cssW - 96);
+    const usableH = Math.max(180, this.cssH - 170);
+    this.zoom = Math.max(2.5, Math.min(22, Math.min(usableW / this.boardW, usableH / this.boardH) * 0.88));
     this.panX = 0;
-    this.panY = 0;
+    this.panY = 22; // Clear space below top floating toolbar
     this.render();
   }
 
@@ -969,9 +993,11 @@ ${viaLines.join('\n')}
 
   render() {
     const ctx = this.ctx;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+    const W = this.cssW;
+    const H = this.cssH;
     const theme = MASK_THEMES[this.maskTheme] || MASK_THEMES.matteBlack;
+
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     // 1. Deep Obsidian CAD Canvas Background
     ctx.fillStyle = '#05070d';
