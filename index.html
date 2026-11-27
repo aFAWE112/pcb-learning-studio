@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PCB Engineering Studio • Beginner Lv.1 → Senior Hardware Engineer (TypeScript × tscircuit)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="pcb-studio-app" class="studio-shell">
+    <!-- Top Studio Header -->
+    <header class="studio-head">
+      <div class="brand-cluster">
+        <div class="brand-badge">TS × PCB</div>
+        <div>
+          <h1>tscircuit × TypeScript <span class="accent">PCB Engineering Studio</span></h1>
+          <p>หลักสูตรและห้องทดลองฟิสิกส์ออกแบบ PCB ตั้งแต่ Beginner (Lv.1) สู่ Senior Hardware Engineer (Lv.4) • ขับเคลื่อนด้วย tscircuit</p>
+        </div>
+      </div>
+
+      <div class="head-actions">
+        <button id="btn-download-bom" class="btn btn-secondary" title="ส่งออกรายการชิ้นส่วนพร้อมรหัส LCSC สำหรับสั่งผลิต JLCPCB SMT (.csv)">
+          ⬇ JLCPCB BOM
+        </button>
+        <button id="btn-download-cpl" class="btn btn-secondary" title="ส่งออกพิกัดวางอุปกรณ์ Pick & Place จาก tscircuit สำหรับ JLCPCB (.csv)">
+          ⬇ JLCPCB CPL
+        </button>
+        <button id="btn-download-cjson" class="btn btn-secondary" title="ดาวน์โหลดไฟล์ Circuit JSON มาตรฐาน tscircuit (.circuit.json)">
+          ⬇ .circuit.json
+        </button>
+        <button id="btn-download-kicad" class="btn btn-primary" title="ดาวน์โหลดไฟล์ KiCad (.kicad_pcb) ของระดับที่เลือก">
+          ⬇ .kicad_pcb
+        </button>
+      </div>
+    </header>
+
+    <!-- 4-Stage Level Progression Bar -->
+    <nav class="pcb-stage-bar" id="pcb-modal-levels">
+      <button class="pcb-stage-btn active" data-lv="1">
+        <span class="stage-tag">LV.1 BEGINNER</span>
+        <strong>1-Layer THT & โมดูลเสียบ</strong>
+        <small>เข้าใจ MOSFET, R 10k Pull-down & Flyback Diode</small>
+      </button>
+      <button class="pcb-stage-btn" data-lv="2">
+        <span class="stage-tag">LV.2 INTERMEDIATE</span>
+        <strong>2-Layer SMD + Ground Plane</strong>
+        <small>อะไหล่ SMD 0805, เทกราวด์เต็มแผ่น & IPC-2221</small>
+      </button>
+      <button class="pcb-stage-btn" data-lv="3">
+        <span class="stage-tag">LV.3 ADVANCED</span>
+        <strong>Integrated ESP32 + IMU + LDO</strong>
+        <small>รวมชิป QFN บนแผ่นเดียว, เสา Wi-Fi Keep-out & ESD</small>
+      </button>
+      <button class="pcb-stage-btn" data-lv="4">
+        <span class="stage-tag">LV.4 SENIOR ENGINEER</span>
+        <strong>4-Layer AIO • 90Ω & Star-GND</strong>
+        <small>Stackup 4 ชั้น, บีบ Hot Loop EMI & แยก AGND/PGND</small>
+      </button>
+    </nav>
+
+    <!-- Main Full-Screen Two-Pane Engineering IDE Workspace -->
+    <main class="pcb-studio-grid">
+      <!-- Left Column: tscircuit Compiler Views (PCB SVG / Schematic / Assembly / 3D Stackup Peel / TSX / Net Sim) -->
+      <section class="pcb-canvas-col">
+        <div class="tscircuit-mode-bar" id="tscircuit-mode-bar">
+          <button class="chip active" data-tview="tsc-pcb">⚡ tscircuit PCB</button>
+          <button class="chip" data-tview="tsc-sch">📐 Schematic</button>
+          <button class="chip" data-tview="tsc-asm">🏭 Assembly</button>
+          <button class="chip" data-tview="pcb-3d">🧊 3D Stackup Peel</button>
+          <button class="chip" data-tview="tsc-code">💻 TSX Code</button>
+          <button class="chip" data-tview="net-sim">🎨 Net & Mistake</button>
+        </div>
+
+        <div class="tscircuit-status-bar" id="tscircuit-status-bar">
+          <span class="tsc-badge">tscircuit • @tscircuit/core</span>
+          <span id="tsc-stats-text" class="mono-val">กำลังโหลดวงจร TSX...</span>
+          <div class="tsc-zoom-group" id="tsc-zoom-controls" title="ซูมเข้า-ออกด้วยปุ่มหรือลูกกลิ้งเมาส์ และคลิกลากเพื่อเลื่อนดูลายทองแดง">
+            <button id="tsc-zoom-out" class="mini-pill-btn">−</button>
+            <button id="tsc-zoom-reset" class="mini-pill-btn">100%</button>
+            <button id="tsc-zoom-in" class="mini-pill-btn">+</button>
+          </div>
+        </div>
+
+        <!-- Stage 1: Live tscircuit SVG / TSX Code Stage -->
+        <div id="tscircuit-stage" class="tscircuit-stage">
+          <div id="tsc-svg-host" class="tsc-svg-host"></div>
+          <pre id="tsc-code-host" class="tsc-code-host" style="display:none;"></pre>
+        </div>
+
+        <!-- Stage 2: Dedicated 3D PCB Stackup Layer Peel Viewport (Three.js) -->
+        <div id="pcb-3d-stage" class="pcb-3d-stage" style="display:none;">
+          <canvas id="pcb-3d-canvas"></canvas>
+          <div class="pcb-3d-controls">
+            <div class="slider-item compact" style="flex:1;">
+              <div class="slider-meta">
+                <label for="slider-pcb-peel">แยกชั้นทองแดง 3D (Stackup Layer Peel)</label>
+                <span id="val-pcb-peel" class="mono-val">70%</span>
+              </div>
+              <input id="slider-pcb-peel" type="range" min="0" max="100" value="70" />
+            </div>
+            <button id="btn-quick-peel" class="mini-pill-btn active">สลับแยก/รวมชั้น</button>
+          </div>
+        </div>
+
+        <!-- Stage 3: Interactive Animated Net Highlight & Beginner Mistake Blueprint -->
+        <div id="net-sim-stage" style="display:none;">
+          <div class="pcb-canvas-toolbar">
+            <div class="layer-toggles">
+              <button class="chip active" data-pcb-layer="topCu">F.Cu (บน)</button>
+              <button class="chip active" data-pcb-layer="botCu">B.Cu (ล่าง)</button>
+              <button class="chip active" data-pcb-layer="in1Gnd">In1 (GND)</button>
+              <button class="chip active" data-pcb-layer="in2Pwr">In2 (PWR)</button>
+              <button class="chip active" data-pcb-layer="silk">Silk</button>
+            </div>
+            <button id="btn-toggle-mistakes" class="chip chip-danger" title="จำลองข้อผิดพลาดที่มือใหม่ทำบ่อย vs วิธีแก้ของ Senior">
+              ⚠ จุดพลาดมือใหม่
+            </button>
+          </div>
+          <div class="pcb-blueprint-wrap" style="margin-top:6px;">
+            <canvas id="pcb-2d-canvas" width="540" height="574"></canvas>
+            <div class="pcb-canvas-legend">
+              <span>คลิกเลือกสัญญาณ (Net Highlight):</span>
+              <div id="pcb-net-buttons" class="pcb-net-pills"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pcb-mask-row">
+          <span class="mini-label">สี Solder Mask (3D & Net View):</span>
+          <div id="pcb-mask-swatches" class="swatches"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: 6 Real-Time Physics Simulations, Lesson, Stackup & DRC -->
+      <section class="pcb-learn-col">
+        <div class="modal-tabs" id="pcb-sub-tabs">
+          <button class="tab-btn active" data-pcbtab="ptab-sims">⚡ 1. ห้องทดลองฟิสิกส์ (6 Live Labs)</button>
+          <button class="tab-btn" data-pcbtab="ptab-lesson">2. บทเรียน Lv.1→Senior</button>
+          <button class="tab-btn" data-pcbtab="ptab-stackup">3. Stackup & Netlist</button>
+          <button class="tab-btn" data-pcbtab="ptab-drc">4. ตรวจจุดเสีย DRC (6 จุด)</button>
+        </div>
+
+        <!-- Sub-tab 1: 6 Interactive Real-Time Physics & High-Speed Engineering Labs -->
+        <div class="pcb-tab-pane active" id="ptab-sims">
+          <div class="sim-lab-switcher" id="sim-lab-switcher">
+            <button class="sim-lab-pill active" data-simlab="sim-mosfet">
+              <strong>Lab 1: Oscilloscope</strong>
+              <small>Back-EMF • Pull-down • Cap</small>
+            </button>
+            <button class="sim-lab-pill" data-simlab="sim-thermal">
+              <strong>Lab 2: FLIR ความร้อน</strong>
+              <small>IPC-2221 • Trace Burnout</small>
+            </button>
+            <button class="sim-lab-pill" data-simlab="sim-emi">
+              <strong>Lab 3: EMI & Gyro Noise</strong>
+              <small>Return Current • 2.4G RF</small>
+            </button>
+            <button class="sim-lab-pill" data-simlab="sim-router">
+              <strong>Lab 4: ฝึกลากลายทองแดง</strong>
+              <small>Interactive Router + DRC</small>
+            </button>
+            <button class="sim-lab-pill" data-simlab="sim-pi">
+              <strong>Lab 5: Power Integrity</strong>
+              <small>PDN Z(f) • Decoupling • Buck</small>
+            </button>
+            <button class="sim-lab-pill" data-simlab="sim-si">
+              <strong>Lab 6: 90Ω Eye Diagram</strong>
+              <small>USB Diff Pair • Skew • SI</small>
+            </button>
+          </div>
+
+          <!-- SIM LAB 1 -->
+          <div class="sim-pane active" id="sim-mosfet">
+            <canvas id="canvas-sim-mosfet" class="sim-canvas" width="660" height="300"></canvas>
+            <div class="sim-controls-card">
+              <div class="sim-toggle-row">
+                <button id="sim1-tog-diode" class="chip active">✅ ไดโอด 1N5819 (Flyback)</button>
+                <button id="sim1-tog-pulldown" class="chip active">✅ R 10kΩ Pull-Down</button>
+                <button id="sim1-tog-cap" class="chip active">✅ Cap 470µF กันไฟตก</button>
+                <button id="sim1-btn-boot" class="mini-pill-btn">⚡ ทดสอบตอนเสียบแบต (Boot)</button>
+                <button id="sim1-btn-punch" class="mini-pill-btn">🚀 เร่งเต็ม 100% ทันที</button>
+              </div>
+              <div class="sim-sliders-3">
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>PWM Duty</label><span id="sim1-duty-val" class="mono-val">55%</span></div>
+                  <input id="sim1-duty" type="range" min="0" max="100" value="55" />
+                </div>
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>PWM Freq</label><span id="sim1-freq-val" class="mono-val">20 kHz</span></div>
+                  <input id="sim1-freq" type="range" min="2" max="40" value="20" />
+                </div>
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>Gate R (Ringing)</label><span id="sim1-rgate-val" class="mono-val">22 Ω</span></div>
+                  <input id="sim1-rgate" type="range" min="0" max="100" value="22" />
+                </div>
+              </div>
+              <div id="sim1-insight" class="sim-insight"></div>
+            </div>
+          </div>
+
+          <!-- SIM LAB 2 -->
+          <div class="sim-pane" id="sim-thermal">
+            <canvas id="canvas-sim-thermal" class="sim-canvas" width="660" height="290"></canvas>
+            <div class="sim-controls-card">
+              <div class="sim-sliders-2">
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>ความกว้างลายทองแดง (Trace Width)</label><span id="sim2-width-val" class="mono-val">0.40 mm</span></div>
+                  <input id="sim2-width" type="range" min="0.2" max="3.5" step="0.05" value="0.4" />
+                </div>
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>กระแสรวมโหลด (Load Current)</label><span id="sim2-curr-val" class="mono-val">8.0 A</span></div>
+                  <input id="sim2-curr" type="range" min="0.5" max="12" step="0.5" value="8.0" />
+                </div>
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>จำนวนรู Via ขนานกัน (Ø0.3mm)</label><span id="sim2-vias-val" class="mono-val">1 Via</span></div>
+                  <input id="sim2-vias" type="range" min="1" max="8" step="1" value="1" />
+                </div>
+                <div class="slider-item compact">
+                  <div class="slider-meta">
+                    <label>ความหนาทองแดง (Copper Weight)</label>
+                    <div class="segmented" style="width:146px;">
+                      <button id="sim2-cu-1oz" class="seg-btn active">1 oz (35µm)</button>
+                      <button id="sim2-cu-2oz" class="seg-btn">2 oz (70µm)</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div id="sim2-insight" class="sim-insight"></div>
+            </div>
+          </div>
+
+          <!-- SIM LAB 3 -->
+          <div class="sim-pane" id="sim-emi">
+            <canvas id="canvas-sim-emi" class="sim-canvas" width="660" height="300"></canvas>
+            <div class="sim-controls-card">
+              <div class="sim-toggle-row">
+                <button class="chip chip-danger active" data-emi-arch="bad">1. Bad Layout (GND ถูกตัด)</button>
+                <button class="chip" data-emi-arch="2layer">2. 2-Layer Solid GND</button>
+                <button class="chip" data-emi-arch="senior4l">3. Senior 4-Layer + Quiet AGND</button>
+                <button id="sim3-tog-ant" class="chip chip-danger active">⚠ ทองแดงบังเสา Wi-Fi</button>
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-meta"><label>กำลังขับมอเตอร์ (Motor Switching Noise)</label><span id="sim3-thr-val" class="mono-val">75%</span></div>
+                <input id="sim3-thr" type="range" min="0" max="100" value="75" />
+              </div>
+              <div id="sim3-insight" class="sim-insight">
+                📡 <strong>สังเกตวงคลื่นแม่เหล็ก EMI และกราฟ Gyro ด้านขวา!</strong> เมื่อสลับจาก Bad Layout เป็น <strong>Senior 4-Layer</strong> กระแสสวิตชิ่ง 20kHz จะถูกขังในมุมบอร์ดและ Gyro จะนิ่งสนิททันที
+              </div>
+            </div>
+          </div>
+
+          <!-- SIM LAB 4 -->
+          <div class="sim-pane" id="sim-router">
+            <div class="router-toolbar">
+              <div class="layer-toggles">
+                <button class="chip active" data-rnet="VBAT" style="border-color:#ef4444">🔴 +3.7V (VBAT)</button>
+                <button class="chip" data-rnet="PWM" style="border-color:#f59e0b">🟠 PWM</button>
+                <button class="chip" data-rnet="I2C" style="border-color:#a855f7">🟣 I2C</button>
+                <span style="color:#64748b;margin:0 2px;">|</span>
+                <button class="chip" data-rwidth="0.25">0.25mm</button>
+                <button class="chip" data-rwidth="1.0">1.0mm</button>
+                <button class="chip active" data-rwidth="2.5">2.5mm (Power)</button>
+              </div>
+              <div class="layer-toggles">
+                <button id="r-btn-undo" class="mini-pill-btn">↶ Undo</button>
+                <button id="r-btn-clear" class="mini-pill-btn">🗑 ล้าง</button>
+                <button id="r-btn-bad" class="mini-pill-btn">โจทย์ผิด</button>
+                <button id="r-btn-solve" class="mini-pill-btn active">✨ เฉลย Senior</button>
+              </div>
+            </div>
+            <canvas id="canvas-sim-router" class="sim-canvas router-canvas" width="660" height="260"></canvas>
+            <div class="router-drc-box">
+              <div class="router-score-head">
+                <span>วิธีเล่น: คลิกจุดเริ่มต้น → คลิกหักมุม 45° → คลิกจุดปลายทาง (คลิกขวาเพื่อหยุดเส้น)</span>
+                <strong id="router-score" class="mono-val orange">DRC Score: 0%</strong>
+              </div>
+              <div id="router-errors" class="router-errors"></div>
+            </div>
+          </div>
+
+          <!-- SIM LAB 5 -->
+          <div class="sim-pane" id="sim-pi">
+            <canvas id="canvas-sim-pi" class="sim-canvas" width="660" height="305"></canvas>
+            <div class="sim-controls-card">
+              <div class="sim-toggle-row">
+                <button class="chip" data-pi-cap="none">❌ ไม่มี C</button>
+                <button class="chip active" data-pi-cap="bulkOnly">10µF อย่างเดียว</button>
+                <button class="chip" data-pi-cap="dualMlcc">✅ 100nF (0402) + 10µF</button>
+                <button id="sim5-tog-reg" class="chip active">⚡ Buck 1.5MHz (Eff 91%)</button>
+                <button id="sim5-tog-fb" class="chip">🔇 Ferrite Bead LC Filter</button>
+                <button id="sim5-btn-burst" class="mini-pill-btn">📡 จำลอง Wi-Fi TX Burst (350mA)</button>
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-meta">
+                  <label>ระยะห่างระหว่าง C Decoupling กับขา VDD ของชิป (ยิ่งไกล Loop Inductance ยิ่งสูง!)</label>
+                  <span id="sim5-dist-val" class="mono-val">16.0 mm</span>
+                </div>
+                <input id="sim5-dist" type="range" min="1" max="25" step="0.5" value="16" />
+              </div>
+              <div id="sim5-insight" class="sim-insight"></div>
+            </div>
+          </div>
+
+          <!-- SIM LAB 6 -->
+          <div class="sim-pane" id="sim-si">
+            <canvas id="canvas-sim-si" class="sim-canvas" width="660" height="305"></canvas>
+            <div class="sim-controls-card">
+              <div class="sim-toggle-row">
+                <button id="sim6-2layer" class="chip chip-danger active">2-Layer (Prepreg 1.50mm)</button>
+                <button id="sim6-4layer" class="chip">✅ 4-Layer (Prepreg 0.20mm)</button>
+                <button id="sim6-autotune" class="mini-pill-btn active">✨ Auto-Tune 90Ω + Meander Length Match</button>
+              </div>
+              <div class="sim-sliders-3">
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>Trace Width (W)</label><span id="sim6-w-val" class="mono-val">0.22 mm</span></div>
+                  <input id="sim6-w" type="range" min="0.12" max="0.45" step="0.01" value="0.22" />
+                </div>
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>Pair Gap (S)</label><span id="sim6-s-val" class="mono-val">0.25 mm</span></div>
+                  <input id="sim6-s" type="range" min="0.10" max="0.50" step="0.01" value="0.25" />
+                </div>
+                <div class="slider-item compact">
+                  <div class="slider-meta"><label>D+/D− Length Skew</label><span id="sim6-skew-val" class="mono-val">14.0 mm</span></div>
+                  <input id="sim6-skew" type="range" min="0" max="25" step="0.2" value="14" />
+                </div>
+              </div>
+              <div id="sim6-insight" class="sim-insight"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-tab 2: Lesson & Mistake vs Senior Comparison -->
+        <div class="pcb-tab-pane" id="ptab-lesson">
+          <div id="pcb-lesson-header" class="pcb-lesson-banner"></div>
+          <div class="pcb-section-title">ทักษะวิศวกรรมที่ต้องรู้ในระดับนี้ (Key Engineering Takeaways)</div>
+          <ul id="pcb-skills-list" class="pcb-skills-list"></ul>
+
+          <div class="pcb-compare-grid">
+            <div class="compare-card bad">
+              <div class="compare-tag">❌ ข้อผิดพลาดที่มือใหม่เจอบ่อย (Beginner Pitfall)</div>
+              <p id="pcb-mistake-text"></p>
+            </div>
+            <div class="compare-card good">
+              <div class="compare-tag">✅ วิธีออกแบบระดับ Senior (Senior Best Practice)</div>
+              <p id="pcb-senior-text"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-tab 3: Stackup Cross-Section & Net Inspector -->
+        <div class="pcb-tab-pane" id="ptab-stackup">
+          <div class="pcb-section-title">โครงสร้างชั้นแผ่นวงจรพิมพ์ (PCB Layer Stackup Cross-Section)</div>
+          <div id="pcb-stackup-list" class="pcb-stackup-list"></div>
+
+          <div class="pcb-section-title" style="margin-top:12px;">เจาะลึกหน้าที่และกฎการเดินสายแต่ละสัญญาณ (Netlist Rules)</div>
+          <div id="pcb-net-detail-list" class="pcb-net-detail-list"></div>
+        </div>
+
+        <!-- Sub-tab 4: 6-Point DRC Interactive Inspector -->
+        <div class="pcb-tab-pane" id="ptab-drc">
+          <div class="drc-toolbar">
+            <div>
+              <strong>รายการตรวจสอบ Design Rule Check (DRC & EMI Audit)</strong>
+              <p style="font-size:11.5px;color:#94a3b8;">คลิกที่แต่ละข้อเพื่อดูตำแหน่งบนบอร์ดและวิธีแก้ไขระดับ Senior</p>
+            </div>
+            <button id="btn-drc-autofix" class="btn btn-primary">✨ แก้ไขทุกจุดตามกฎ Senior</button>
+          </div>
+          <div id="drc-list" class="drc-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
