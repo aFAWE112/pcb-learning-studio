@@ -84,6 +84,12 @@ document.querySelectorAll<HTMLElement>('#workspace-switcher .ws-tab').forEach((b
 // WORKSPACE 1: INTERACTIVE WEB PCB BUILDER (CAD EDITOR)
 // ============================================================================
 const builderCanvas = $<HTMLCanvasElement>('pcb-builder-canvas');
+const libListEl = $('comp-library-list');
+const propRef = $<HTMLInputElement>('prop-ref');
+const propVal = $<HTMLInputElement>('prop-val');
+const propX = $<HTMLInputElement>('prop-x');
+const propY = $<HTMLInputElement>('prop-y');
+
 const builder = new WebPCBBuilderEngine(builderCanvas, refreshBuilderPanels);
 
 function resizeBuilderCanvas() {
@@ -100,7 +106,6 @@ if (builderCanvas.parentElement) {
 }
 
 // Populate Component Library Palette
-const libListEl = $('comp-library-list');
 COMPONENT_LIBRARY.forEach((tpl) => {
   const btn = document.createElement('button');
   btn.className = 'lib-item';
@@ -215,11 +220,6 @@ $('b-btn-zin').addEventListener('click', () => builder.zoomBy(1.25));
 $('b-btn-fit').addEventListener('click', () => builder.resetCamera());
 
 // Right Property Inspector Form
-const propRef = $<HTMLInputElement>('prop-ref');
-const propVal = $<HTMLInputElement>('prop-val');
-const propX = $<HTMLInputElement>('prop-x');
-const propY = $<HTMLInputElement>('prop-y');
-
 [propRef, propVal, propX, propY].forEach((inp) => {
   inp.addEventListener('input', () => {
     const c = builder.components.find((item) => item.id === builder.selectedCompId);

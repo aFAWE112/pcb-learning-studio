@@ -350,7 +350,7 @@ export class WebPCBBuilderEngine {
     this.ctx = canvas.getContext('2d')!;
     this.onUpdate = onUpdate;
     this._bindEvents();
-    this.loadPreset('mosfet-driver');
+    this.loadPreset('mosfet-driver', false);
   }
 
   /** Coalesces multiple pointer/state updates into at most 1 render per display frame (60 FPS) */
@@ -393,7 +393,7 @@ export class WebPCBBuilderEngine {
       this.hasFitted = true;
       this.resetCamera();
     } else {
-      this.scheduleRender();
+      this.renderNow();
     }
   }
 
@@ -525,9 +525,21 @@ export class WebPCBBuilderEngine {
       'wheel',
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.12 : 0.89;
-        this.zoom = Math.max(2.0, Math.min(48, this.zoom * factor));
-        this.render();
+        const rect = this.canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        // World mm coordinate currently under mouse cursor
+        const wx = (sx - (this.cssW / 2 + this.panX)) / this.zoom;
+        const wy = (sy - (this.cssH / 2 + this.panY)) / this.zoom;
+
+        const factor = e.deltaY < 0 ? 1.15 : 0.87;
+        const nextZoom = Math.max(1.5, Math.min(60, this.zoom * factor));
+
+        // Keep world coordinate pinned right under cursor while zooming!
+        this.panX = sx - this.cssW / 2 - wx * nextZoom;
+        this.panY = sy - this.cssH / 2 - wy * nextZoom;
+        this.zoom = nextZoom;
+        this.renderNow();
       },
       { passive: false }
     );
@@ -733,8 +745,8 @@ export class WebPCBBuilderEngine {
   }
 
   zoomBy(factor: number) {
-    this.zoom = Math.max(2.0, Math.min(48, this.zoom * factor));
-    this.render();
+    this.zoom = Math.max(1.5, Math.min(60, this.zoom * factor));
+    this.renderNow();
   }
 
   resetCamera() {
@@ -743,10 +755,10 @@ export class WebPCBBuilderEngine {
     this.zoom = Math.max(2.5, Math.min(22, Math.min(usableW / this.boardW, usableH / this.boardH) * 0.88));
     this.panX = 0;
     this.panY = 22; // Clear space below top floating toolbar
-    this.render();
+    this.renderNow();
   }
 
-  loadPreset(preset: 'blank' | 'led-blinker' | 'mosfet-driver' | 'senior-fc') {
+  loadPreset(preset: 'blank' | 'led-blinker' | 'mosfet-driver' | 'senior-fc', emitUpdate = true) {
     this._saveUndo();
     this.selectedCompId = null;
     this.selectedTraceId = null;
@@ -829,7 +841,7 @@ export class WebPCBBuilderEngine {
     }
 
     this.resetCamera();
-    this.onUpdate();
+    if (emitUpdate) this.onUpdate();
   }
 
   runLiveDRC(): BuilderDRCReport {
@@ -1266,21 +1278,22 @@ ${viaLines.join('\n')}
       ctx.restore();
     }
 
-    // 8. Bottom-Left Live Coordinate HUD
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    // 8. Bottom-Left Live Coordinate & Zoom Scale HUD (positioned cleanly above bottom hint bar)
+    const zoomPct = Math.round((this.zoom / 10) * 100);
+    ctx.fillStyle = 'rgba(12, 17, 30, 0.90)';
     ctx.beginPath();
-    ctx.roundRect(14, H - 38, 250, 26, 7);
+    ctx.roundRect(14, H - 72, 316, 26, 7);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 11px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.fillText(
-      `X: ${this.hoverMm.x.toFixed(1)}mm  Y: ${(-this.hoverMm.y).toFixed(1)}mm  |  Grid: ${this.gridMm}mm`,
+      `X: ${this.hoverMm.x.toFixed(1)}mm  Y: ${(-this.hoverMm.y).toFixed(1)}mm  |  Zoom: ${zoomPct}%  |  Grid: ${this.gridMm}mm`,
       24,
-      H - 21
+      H - 55
     );
   }
 }
