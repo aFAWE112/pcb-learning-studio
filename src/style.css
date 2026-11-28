@@ -230,7 +230,12 @@ html, body, .app-shell {
 }
 
 #pcb-builder-canvas {
-  width: 100%; height: 100%; display: block; cursor: crosshair;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
 }
 
 .floating-toolbar {

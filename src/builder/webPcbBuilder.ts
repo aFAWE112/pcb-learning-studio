@@ -337,6 +337,8 @@ export class WebPCBBuilderEngine {
   panX = 0;
   panY = 22;
   private hasFitted = false;
+  private rafPending = false;
+  private uiRafPending = false;
   private isDraggingComp = false;
   private dragOffsetMm = { x: 0, y: 0 };
   private isPanning = false;
@@ -351,19 +353,47 @@ export class WebPCBBuilderEngine {
     this.loadPreset('mosfet-driver');
   }
 
-  /** Syncs backing bitmap to exact CSS pixel size * devicePixelRatio (zero stretch, crisp Retina!) */
+  /** Coalesces multiple pointer/state updates into at most 1 render per display frame (60 FPS) */
+  scheduleRender() {
+    if (this.rafPending) return;
+    this.rafPending = true;
+    requestAnimationFrame(() => {
+      this.rafPending = false;
+      this.renderNow();
+    });
+  }
+
+  private _scheduleUIUpdate() {
+    if (this.uiRafPending) return;
+    this.uiRafPending = true;
+    requestAnimationFrame(() => {
+      this.uiRafPending = false;
+      this.onUpdate();
+    });
+  }
+
+  /** Syncs backing bitmap to exact CSS pixel size * devicePixelRatio (with strict no-op guard!) */
   resize(cssWidth: number, cssHeight: number) {
     if (cssWidth < 40 || cssHeight < 40) return;
-    this.cssW = Math.floor(cssWidth);
-    this.cssH = Math.floor(cssHeight);
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextW = Math.min(3840, Math.floor(cssWidth));
+    const nextH = Math.min(2400, Math.floor(cssHeight));
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (this.hasFitted && nextW === this.cssW && nextH === this.cssH && nextDpr === this.dpr) {
+      return;
+    }
+
+    this.cssW = nextW;
+    this.cssH = nextH;
+    this.dpr = nextDpr;
     this.canvas.width = Math.floor(this.cssW * this.dpr);
     this.canvas.height = Math.floor(this.cssH * this.dpr);
+
     if (!this.hasFitted) {
       this.hasFitted = true;
       this.resetCamera();
     } else {
-      this.render();
+      this.scheduleRender();
     }
   }
 
@@ -631,14 +661,8 @@ export class WebPCBBuilderEngine {
       this.onUpdate();
     });
 
-    window.addEventListener('pointermove', (e) => {
-      if (this.isPanning) {
-        this.panX = e.clientX - this.panStart.x;
-        this.panY = e.clientY - this.panStart.y;
-        this.render();
-        return;
-      }
-
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.isPanning) return;
       const mm = this.screenToMm(e.clientX, e.clientY);
       this.hoverMm = { x: this.snapMm(mm.x), y: this.snapMm(mm.y) };
       this.snappedPad = this.tool === 'route' ? this.findNearestPad(mm.x, mm.y, 1.8) : null;
@@ -648,10 +672,17 @@ export class WebPCBBuilderEngine {
         if (c) {
           c.x = this.snapMm(mm.x - this.dragOffsetMm.x);
           c.y = this.snapMm(mm.y - this.dragOffsetMm.y);
-          this.onUpdate();
+          this._scheduleUIUpdate();
         }
       }
-      this.render();
+      this.scheduleRender();
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!this.isPanning) return;
+      this.panX = e.clientX - this.panStart.x;
+      this.panY = e.clientY - this.panStart.y;
+      this.scheduleRender();
     });
 
     window.addEventListener('pointerup', () => {
@@ -992,6 +1023,11 @@ ${viaLines.join('\n')}
   }
 
   render() {
+    this.scheduleRender();
+  }
+
+  renderNow() {
+    if (!this.canvas.offsetParent) return;
     const ctx = this.ctx;
     const W = this.cssW;
     const H = this.cssH;
@@ -1003,32 +1039,35 @@ ${viaLines.join('\n')}
     ctx.fillStyle = '#05070d';
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle Infinite Outer Engineering Grid
+    // Subtle Infinite Outer Engineering Grid (capped step >= 18px for ultra-fast 60 FPS draw!)
     if (this.showGrid) {
-      const stepPx = Math.max(12, this.gridMm * this.zoom);
-      const ox = (W / 2 + this.panX) % stepPx;
-      const oy = (H / 2 + this.panY) % stepPx;
+      const rawStep = this.gridMm * this.zoom;
+      const stepPx = rawStep < 18 ? Math.max(18, rawStep * 2) : rawStep;
+      const ox = ((W / 2 + this.panX) % stepPx + stepPx) % stepPx;
+      const oy = ((H / 2 + this.panY) % stepPx + stepPx) % stepPx;
       ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
       for (let x = ox; x < W; x += stepPx) {
         for (let y = oy; y < H; y += stepPx) {
-          ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4);
+          ctx.fillRect(x, y, 1.3, 1.3);
         }
       }
     }
 
-    // 2. Board Substrate Rectangle (with Elevation Glow)
+    // 2. Board Substrate Rectangle (fast drop-backdrop without expensive CPU shadowBlur!)
     const tl = this.mmToScreen(-this.boardW / 2, -this.boardH / 2);
     const bwPx = this.boardW * this.zoom;
     const bhPx = this.boardH * this.zoom;
+    const cornerR = Math.max(4, this.zoom * 1.0);
 
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-    ctx.shadowBlur = 32;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.roundRect(tl.x + 6, tl.y + 8, bwPx, bhPx, cornerR);
+    ctx.fill();
+
     ctx.fillStyle = theme.board;
     ctx.beginPath();
-    ctx.roundRect(tl.x, tl.y, bwPx, bhPx, Math.max(4, this.zoom * 1.0));
+    ctx.roundRect(tl.x, tl.y, bwPx, bhPx, cornerR);
     ctx.fill();
-    ctx.restore();
 
     // Bottom Solid Ground Plane Copper Pour Visualization
     if (this.showGndPour) {

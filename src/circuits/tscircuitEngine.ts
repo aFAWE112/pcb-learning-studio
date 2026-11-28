@@ -1,5 +1,3 @@
-import compiledBoardsData from './compiledBoards.json';
-
 export type PCBLevelNumber = 1 | 2 | 3 | 4;
 
 export interface CompiledTsCircuitBoard {
@@ -18,15 +16,17 @@ export interface CompiledTsCircuitBoard {
   };
 }
 
-const BOARDS_MAP = compiledBoardsData as unknown as Record<string, CompiledTsCircuitBoard>;
+let cachedBoardsMap: Record<string, CompiledTsCircuitBoard> | null = null;
 
 /**
- * Returns the authentic pre-compiled tscircuit (@tscircuit/core + circuit-to-svg)
- * Circuit JSON, Schematic SVG, PCB Layout SVG, Assembly SVG, and TSX source
- * compiled directly from src/circuits/Lv1..Lv4.tsx via `npm run compile:circuits`.
+ * Lazy-loads the pre-compiled tscircuit boards JSON chunk on demand so initial Web CAD boot is instant!
  */
 export async function compileTsCircuitLevel(
   level: PCBLevelNumber
 ): Promise<CompiledTsCircuitBoard> {
-  return BOARDS_MAP[String(level)] || BOARDS_MAP['1'];
+  if (!cachedBoardsMap) {
+    const mod = await import('./compiledBoards.json');
+    cachedBoardsMap = (mod.default || mod) as unknown as Record<string, CompiledTsCircuitBoard>;
+  }
+  return cachedBoardsMap[String(level)] || cachedBoardsMap['1'];
 }

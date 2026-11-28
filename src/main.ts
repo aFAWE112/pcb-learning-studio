@@ -54,6 +54,7 @@ function showToast(msg: string) {
 // TOP WORKSPACE SWITCHER (Build PCB CAD | 6 Physics Labs | Lv.1->Senior)
 // ============================================================================
 let activeWorkspace: 'ws-builder' | 'ws-labs' | 'ws-academy' = 'ws-builder';
+let academyInitialized = false;
 
 document.querySelectorAll<HTMLElement>('#workspace-switcher .ws-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -65,10 +66,16 @@ document.querySelectorAll<HTMLElement>('#workspace-switcher .ws-tab').forEach((b
 
     if (activeWorkspace === 'ws-builder') {
       requestAnimationFrame(resizeBuilderCanvas);
-    } else if (activeWorkspace === 'ws-labs' && activeSimLab === 'sim-router') {
-      routerSandbox.draw();
-    } else if (activeWorkspace === 'ws-academy' && activeTscView === 'pcb-3d') {
-      requestAnimationFrame(resize3DViewport);
+    } else if (activeWorkspace === 'ws-labs') {
+      if (activeSimLab === 'sim-router') routerSandbox.draw();
+      ensureAnimLoopRunning();
+    } else if (activeWorkspace === 'ws-academy') {
+      if (!academyInitialized) {
+        academyInitialized = true;
+        syncPCBLevelUI(1);
+      }
+      if (activeTscView === 'pcb-3d') requestAnimationFrame(resize3DViewport);
+      ensureAnimLoopRunning();
     }
   });
 });
@@ -456,40 +463,48 @@ $('sim6-s').addEventListener('input', (e) => { siSim.state.spacingMm = Number((e
 $('sim6-skew').addEventListener('input', (e) => { siSim.state.lengthSkewMm = Number((e.target as HTMLInputElement).value); syncSim6Sliders(); });
 
 // ============================================================================
-// WORKSPACE 3: LV.1 -> SENIOR ACADEMY & TSCIRCUIT + 3D STACKUP PEEL
+// WORKSPACE 3: LV.1 -> SENIOR ACADEMY & TSCIRCUIT + LAZY 3D STACKUP PEEL
 // ============================================================================
 const pcb3DCanvas = $<HTMLCanvasElement>('pcb-3d-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas: pcb3DCanvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x04070e);
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.78;
-
-const camera = new THREE.PerspectiveCamera(38, 1.2, 0.5, 800);
-camera.position.set(112, 86, 118);
-const controls = new OrbitControls(camera, pcb3DCanvas);
-controls.enableDamping = true;
-controls.target.set(0, 22, 0);
-
-const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.0);
-keyLight.position.set(90, 150, 100);
-scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
-rimLight.position.set(-100, 70, -90);
-scene.add(rimLight);
-scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.5));
-
+let renderer: THREE.WebGLRenderer | null = null;
+let scene: THREE.Scene | null = null;
+let camera: THREE.PerspectiveCamera | null = null;
+let controls: OrbitControls | null = null;
 const pcbStudio3D = new PCBStudio3D();
 pcbStudio3D.root.visible = true;
 pcbStudio3D.setLayerExplode(0.7);
-scene.add(pcbStudio3D.root);
+
+function ensure3DRendererInitialized() {
+  if (renderer) return;
+  renderer = new THREE.WebGLRenderer({ canvas: pcb3DCanvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x04070e);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.78;
+
+  camera = new THREE.PerspectiveCamera(38, 1.2, 0.5, 800);
+  camera.position.set(112, 86, 118);
+  controls = new OrbitControls(camera, pcb3DCanvas);
+  controls.enableDamping = true;
+  controls.target.set(0, 22, 0);
+
+  const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.0);
+  keyLight.position.set(90, 150, 100);
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
+  rimLight.position.set(-100, 70, -90);
+  scene.add(rimLight);
+  scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.5));
+  scene.add(pcbStudio3D.root);
+}
 
 function resize3DViewport() {
+  if (!renderer || !camera) return;
   const rect = pcb3DCanvas.getBoundingClientRect();
   if (rect.width > 10 && rect.height > 10) {
     camera.aspect = rect.width / rect.height;
@@ -531,6 +546,7 @@ function renderActiveLeftView() {
 
   if (activeTscView === 'pcb-3d') {
     pcb3DStage.style.display = 'flex';
+    ensure3DRendererInitialized();
     requestAnimationFrame(resize3DViewport);
     return;
   }
@@ -571,6 +587,7 @@ document.querySelectorAll<HTMLElement>('#tscircuit-mode-bar [data-tview]').forEa
     activeTscView = btn.dataset.tview as LeftViewMode;
     document.querySelectorAll<HTMLElement>('#tscircuit-mode-bar [data-tview]').forEach((b) => b.classList.toggle('active', b === btn));
     renderActiveLeftView();
+    ensureAnimLoopRunning();
   });
 });
 
@@ -775,18 +792,36 @@ $('btn-export-kicad').addEventListener('click', () => {
   }
 });
 
-// Init Everything & Main 60 FPS Loop
+// Init Builder & Demand-Driven 60 FPS Loop (0% CPU when idle in Web CAD!)
 resizeBuilderCanvas();
-builder.resetCamera();
 refreshBuilderPanels();
-syncPCBLevelUI(1);
 refreshSim1Insight();
 refreshSim2Insight();
 refreshSim5Insight();
 syncSim6Sliders();
 routerSandbox.draw();
 
+let animRunning = false;
+function needsContinuousLoop(): boolean {
+  if (activeWorkspace === 'ws-labs' && activeSimLab !== 'sim-router') return true;
+  if (activeWorkspace === 'ws-academy' && (activeTscView === 'pcb-3d' || activeTscView === 'net-sim')) {
+    return true;
+  }
+  return false;
+}
+
+function ensureAnimLoopRunning() {
+  if (animRunning || !needsContinuousLoop()) return;
+  animRunning = true;
+  clock.getDelta();
+  requestAnimationFrame(animate);
+}
+
 function animate() {
+  if (!needsContinuousLoop()) {
+    animRunning = false;
+    return;
+  }
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
@@ -797,7 +832,7 @@ function animate() {
     else if (activeSimLab === 'sim-pi') piSim.update(dt);
     else if (activeSimLab === 'sim-si') siSim.update(dt);
   } else if (activeWorkspace === 'ws-academy') {
-    if (activeTscView === 'pcb-3d') {
+    if (activeTscView === 'pcb-3d' && renderer && scene && camera && controls) {
       pcbStudio3D.update(dt);
       controls.update();
       renderer.render(scene, camera);
@@ -807,9 +842,11 @@ function animate() {
   }
 }
 
+document.querySelectorAll<HTMLElement>('#sim-lab-switcher .lab-nav-card').forEach((btn) => {
+  btn.addEventListener('click', () => ensureAnimLoopRunning());
+});
+
 window.addEventListener('resize', () => {
   resizeBuilderCanvas();
   resize3DViewport();
 });
-
-animate();
