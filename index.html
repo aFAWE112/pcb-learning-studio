@@ -152,14 +152,14 @@
 
         <!-- Right Sidebar: Live Property Inspector, Live DRC & Real-Time tscircuit TSX Output -->
         <aside class="dock dock-right">
-          <!-- Selected Component Inspector -->
+          <!-- Selected Component Inspector + Engineering Guide -->
           <div class="dock-section">
             <div class="dock-title">
-              <span>Inspector</span>
+              <span>Inspector &amp; คู่มืออุปกรณ์</span>
               <span id="builder-stats-badge" class="badge-soft">0 Parts • 0 Traces</span>
             </div>
             <div id="builder-inspector-empty" class="empty-hint">
-              คลิกที่ชิ้นส่วนบนบอร์ดเพื่อแก้ไขชื่อ Ref, ค่าอะไหล่ (Value), พิกัด X/Y หรือหมุน 90°
+              คลิกที่อุปกรณ์บนบอร์ด (เช่น <b>U1, R1, Q1</b>) หรือเลือกจากคลังด้านซ้าย เพื่อดูหน้าที่ ขาพิน และเทคนิคการจัดวางระดับ Senior
             </div>
             <div id="builder-inspector-form" class="inspector-form" style="display:none;">
               <div class="form-row-2">
@@ -175,6 +175,9 @@
                 <button id="prop-delete" class="btn btn-danger-soft" style="flex:1;">🗑 ลบชิ้นนี้</button>
               </div>
             </div>
+
+            <!-- Rich Thai Engineering Explanation for Selected / Active Component -->
+            <div id="builder-comp-guide" class="comp-guide-card" style="display:none;"></div>
           </div>
 
           <!-- Real-Time Live DRC Health Card -->

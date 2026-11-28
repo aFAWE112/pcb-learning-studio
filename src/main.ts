@@ -4,6 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   COMPONENT_LIBRARY,
+  COMPONENT_DOCS,
+  getTemplate,
+  getContextualValueHint,
   WebPCBBuilderEngine,
   type BuilderTool,
   type CopperLayer,
@@ -245,15 +248,43 @@ function refreshBuilderPanels(syncInputs = true) {
     el.classList.toggle('placing', el.dataset.ctype === builder.placingType);
   });
 
-  // Inspector
+  // Inspector + Selected / Placing Component Engineering Guide
   const sel = builder.components.find((c) => c.id === builder.selectedCompId);
-  $('builder-inspector-empty').style.display = sel ? 'none' : 'block';
+  const guideType = sel ? sel.type : builder.placingType;
+  const guideEl = $('builder-comp-guide');
+
+  $('builder-inspector-empty').style.display = sel || guideType ? 'none' : 'block';
   $('builder-inspector-form').style.display = sel ? 'flex' : 'none';
   if (sel && syncInputs) {
     propRef.value = sel.ref;
     propVal.value = sel.value;
     propX.value = sel.x.toFixed(1);
     propY.value = (-sel.y).toFixed(1);
+  }
+
+  if (guideType) {
+    const tpl = getTemplate(guideType);
+    const doc = COMPONENT_DOCS[guideType];
+    const valHint = sel ? getContextualValueHint(guideType, sel.value) : null;
+    guideEl.style.display = 'flex';
+    guideEl.innerHTML = doc
+      ? `
+        <div class="cg-header">
+          <strong>${sel ? `${sel.ref} • ` : ''}${tpl.label}</strong>
+          <span class="cg-lcsc">${tpl.footprint} • ${tpl.lcsc}</span>
+        </div>
+        <div class="cg-role"><strong>หน้าที่หลัก:</strong> ${doc.roleTh}<br/><small style="color:#94a3b8;">สเปก: ${doc.specsTh}</small></div>
+        ${valHint ? `<div class="cg-val-hint">🎯 <strong>วิเคราะห์ค่า ${sel?.value}:</strong> ${valHint}</div>` : ''}
+        <div class="cg-subhead">ผังขาพิน & การต่อวงจร (${tpl.pads.length} Pads)</div>
+        <ul class="cg-pin-list">
+          ${doc.pinGuideTh.map((p) => `<li>${p}</li>`).join('')}
+        </ul>
+        <div class="cg-tip">💡 <strong>เทคนิคจัดวาง Senior:</strong> ${doc.seniorTipTh}</div>
+        <div class="cg-pitfall">⚠ <strong>ระวังจุดพลาด:</strong> ${doc.pitfallTh}</div>
+      `
+      : '';
+  } else {
+    guideEl.style.display = 'none';
   }
 
   // Live DRC Report

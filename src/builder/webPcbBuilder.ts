@@ -296,6 +296,155 @@ export const MASK_THEMES: Record<string, { board: string; pour: string; border: 
   red: { board: '#5f1313', pour: 'rgba(239, 68, 68, 0.16)', border: '#dc2626' },
 };
 
+export interface ComponentGuideDoc {
+  roleTh: string;
+  specsTh: string;
+  pinGuideTh: string[];
+  seniorTipTh: string;
+  pitfallTh: string;
+}
+
+export const COMPONENT_DOCS: Record<string, ComponentGuideDoc> = {
+  esp32: {
+    roleTh: 'ไมโครคอนโทรลเลอร์หลัก (สมองกล 240MHz + Wi-Fi 2.4GHz) ทำหน้าที่อ่านค่ามุมเอียงจาก IMU คำนวณลูป PID และส่งสัญญาณพัลส์ PWM 20kHz ไปขับ MOSFET ทั้ง 4 ช่อง',
+    specsTh: 'แรงดันทำงาน 3.0V–3.6V (ห้ามจ่ายไฟแบต 3.7V–4.2V เข้าขา 3V3 โดยตรง!) • กระแสพีคตอนส่ง Wi-Fi ~350mA',
+    pinGuideTh: [
+      'Pin 1 (3V3): รับไฟเลี้ยง +3.3V สะอาดจาก LDO (ต้องวาง C 100nF ชิดขานี้ที่สุด)',
+      'Pin 2 (GND): กราวด์หลัก ต่อลงแผ่น Solid GND Plane ทันที',
+      'Pin 3–6 (PWM1–4): ส่งสัญญาณ PWM ไปขา Gate ของ MOSFET (ผ่าน R 22Ω)',
+      'Pin 7–8 (SDA/SCL): บัส I2C 400kHz เชื่อมกับเซนเซอร์ IMU (ต้องมี R Pull-up 4.7kΩ)',
+      'Pin 10–11 (D+/D-): สายข้อมูล USB คู่ขนาน 90Ω Differential Pair',
+    ],
+    seniorTipTh: 'วางคาปาซิเตอร์ 100nF + 10µF ห่างจากขา 3V3 ไม่เกิน 1.5 mm และห้ามเททองแดงทุกเลเยอร์ใต้บริเวณเสาอากาศ Wi-Fi 2.4GHz เด็ดขาด',
+    pitfallTh: 'ลืมใส่ R Pull-up 10kΩ ที่ขา EN ทำให้ชิปไม่ยอมบูต หรือเดินเส้นไฟ 3V3 ยาวอ้อมบอร์ดจนไฟตกตอนเปิด Wi-Fi',
+  },
+  imu: {
+    roleTh: 'เซนเซอร์วัดความเร่งและอัตราการหมุน 6 แกน (3-Axis Gyro + 3-Axis Accelerometer) หัวใจของการรักษาสมดุลโดรนและหุ่นยนต์',
+    specsTh: 'ไฟเลี้ยง VDD 3.3V • สื่อสารผ่าน I2C (SDA/SCL) ความเร็ว 400kHz (หรือ SPI ในรุ่น ICM-42688-P)',
+    pinGuideTh: [
+      'Pin 1 (VDD): รับไฟเลี้ยง +3.3V ที่กรองสัญญาณรบกวนแล้ว (วาง C 100nF ประชิดขา)',
+      'Pin 2 (GND): ต่อลงเกาะกราวด์เงียบ (Quiet AGND) ไม่ปนกับกระแสมอเตอร์',
+      'Pin 3–4 (SDA/SCL): ต่อเข้าขา SDA/SCL ของ MCU ให้สั้นและตรงที่สุด',
+      'Pin 6 (AD0): ต่อลง GND เพื่อกำหนด I2C Address เป็น 0x68 (มาตรฐาน)',
+    ],
+    seniorTipTh: 'ต้องวางไว้ใกล้จุดศูนย์ถ่วงกลางแผ่น PCB (0,0) ให้มากที่สุด และห้ามลากเส้นไฟมอเตอร์หรือวาง MOSFET ร้อนๆ ชิดตัวชิป IMU',
+    pitfallTh: 'ปล่อยให้กระแสไหลกลับ (Return Current) ของมอเตอร์วิ่งผ่านใต้ท้องชิป IMU ทำให้ค่า Gyro สั่นกวนจนจูน PID ไม่นิ่ง',
+  },
+  ldo: {
+    roleTh: 'ไอซีแปลงแรงดันไฟตรงแบบสัญญาณรบกวนต่ำ (Low-Dropout Linear Regulator) แปลงไฟแบต 3.7V–5V ลงเป็นไฟ +3.3V นิ่งเรียบสำหรับเลี้ยง MCU และเซนเซอร์',
+    specsTh: 'Input สูงสุด 6.0V • Output +3.3V จ่ายกระแสสูงสุด 500mA • Dropout ต่ำเพียง ~120mV',
+    pinGuideTh: [
+      'Pin 1 (VIN): รับไฟเข้าจากแบตเตอรี่ (+VBAT) หรือ VBUS 5V (ใส่ C 1µF–10µF ชิดขานี้)',
+      'Pin 2 (GND): กราวด์อ้างอิงและช่วยระบายความร้อนลงแผ่นทองแดง',
+      'Pin 3 (EN): ขาเปิดทำงาน ต่อพ่วงเข้ากับขา VIN ได้เลยเพื่อให้เปิดตลอดเวลา',
+      'Pin 5 (VOUT): จ่ายไฟออก +3.3V สะอาด (ต้องใส่ C เซรามิก 1µF–10µF ชิดขาออกเสมอเพื่อกันออสซิลเลต)',
+    ],
+    seniorTipTh: 'วาง C ฝั่งขาเข้า (VIN) และขาออก (VOUT) ชิดตัวถัง SOT-23-5 ให้มากที่สุด และขยายลายทองแดงขา GND ให้ใหญ่เพื่อช่วยระบายความร้อน',
+    pitfallTh: 'ไม่ใส่ Capacitor ที่ขา VOUT ทำให้วงจรควบคุมภายใน LDO เกิดอาการแกว่ง (Oscillation) แรงดันไม่นิ่ง!',
+  },
+  mosfet: {
+    roleTh: 'สวิตช์อิเล็กทรอนิกส์กำลังสูง (N-Channel Logic-Level MOSFET) รับคำสั่ง PWM กระแสต่ำจาก MCU เพื่อเปิด-ปิดกระแสสูง 2.5A ให้มอเตอร์โดยไม่เกิดความร้อนสะสม',
+    specsTh: 'ทนแรงดัน Vds สูงสุด 20V • กระแสต่อเนื่อง 2.5A–4A • ความต้านทานขณะเปิด Rds(on) ต่ำเพียง ~45 mΩ ที่ Vgs 3.3V',
+    pinGuideTh: [
+      'Pin 1 (G - Gate): รับสัญญาณ PWM จาก MCU + ต่อ R 10kΩ Pull-down ลง GND',
+      'Pin 2 (S - Source): ต่อลงแผ่นกราวด์หลัก (PGND) ด้วยลายทองแดงกว้าง ≥ 1.2mm หรือหลาย Via',
+      'Pin 3 (D - Drain): ต่อเข้าขั้วลบมอเตอร์ และต่อเข้าขา Anode ของไดโอด Flyback (SS14)',
+    ],
+    seniorTipTh: 'วาง MOSFET + ไดโอด Schottky + C เซรามิก 10µF ให้ชิดกันที่สุดที่มุมบอร์ด เพื่อบีบพื้นที่วงรอบสวิตชิ่ง (Hot Loop Area) ลดคลื่น EMI กวนเซนเซอร์',
+    pitfallTh: 'ลืมต่อ R 10kΩ Pull-down ที่ขา Gate ทำให้มอเตอร์หมุนพุ่งเองตอนเสียบแบต หรือลากเส้นขา Source เล็กเกินไปจนร้อนไหม้',
+  },
+  diode: {
+    roleTh: 'ไดโอดชอตกีความเร็วสูง (Flyback / Freewheeling Diode) ทำหน้าที่ดูดซับและวนกระแสย้อนกลับ (Back-EMF) จากขดลวดมอเตอร์ตอน MOSFET ตัดไฟ PWM 20kHz',
+    specsTh: 'ทนแรงดันย้อนกลับ 40V • กระแส 1A • แรงดันตกคร่อมต่ำเพียง ~0.35V (เปิดรับกระแสไวระดับนาโนวินาที)',
+    pinGuideTh: [
+      'Pin 1 (A - Anode): ต่อเข้าจุดสวิตชิ่งขา Drain ของ MOSFET (และขั้วลบมอเตอร์)',
+      'Pin 2 (K - Cathode มีแถบขีดสีขาว): ต้องหันไปต่อเข้าไฟบวกแบตเตอรี่ (+VBAT) เสมอ!',
+    ],
+    seniorTipTh: 'วางประชิดขา Drain ของ MOSFET ให้ระยะทางสั้นที่สุด (< 3 mm) เพื่อให้กระแสเหนี่ยวนำถูกระบายทันทีโดยไม่แพร่คลื่นรบกวน',
+    pitfallTh: 'หันแถบสีขาว (Cathode) ผิดด้านไปลง GND หรือต่อกลับขั้ว — ทันทีที่สั่งเปิด MOSFET กระแสแบตจะช็อตผ่านไดโอดจนไหม้ทันที!',
+  },
+  resistor: {
+    roleTh: 'ตัวต้านทาน SMD จำกัดกระแส กำหนดระดับแรงดันอ้างอิง (Pull-up / Pull-down) ลดการสั่นสะท้อนสัญญาณ (Gate Stopper) หรือแบ่งแรงดันวัดแบตเตอรี่',
+    specsTh: 'แพ็กเกจ 0805 (2.0×1.25mm) กำลังไฟ 1/8W (0.125W) • บัดกรีด้วยมือได้ง่ายและตรวจเช็กด้วยสายตาสะดวก',
+    pinGuideTh: [
+      'Pin 1 & Pin 2: ไม่มีขั้ว (สามารถวางหมุนสลับด้าน 0° หรือ 180° ได้อิสระเพื่อให้ลากลายทองแดงไม่ไขว้ทับกัน)',
+    ],
+    seniorTipTh: 'หากใช้เป็น Gate Stopper (22Ω) ให้วางชิดขา Gate ของ MOSFET, หากเป็น Pull-down (10kΩ) วางใกล้ขา Gate, และหากเป็น USB-C CC (5.1kΩ) ต้องแยกตัวละเส้นสำหรับ CC1 และ CC2',
+    pitfallTh: 'ใช้ตัวต้านทานตัวเดียวรวบขา CC1+CC2 ของพอร์ต USB-C เข้าด้วยกัน ทำให้เสียบสาย USB-C บางเส้นแล้วไฟไม่จ่าย',
+  },
+  capacitor: {
+    roleTh: 'ตัวเก็บประจุเซรามิกหลายชั้น (MLCC) หรือ Bulk Capacitor ทำหน้าที่เป็นถังสำรองประจุความเร็วสูง กรองไฟกระเพื่อม (Ripple) และจ่ายกระแสฉับพลันให้ชิปไม่วูบรีเซ็ต',
+    specsTh: '100nF (X7R) กรองความถี่สูงระดับ 10–100MHz • 10µF–470µF สำรองพลังงานความถี่ต่ำกันไฟแบตตกวูบ',
+    pinGuideTh: [
+      'Pin 1 (+): ต่อเข้ารางไฟเลี้ยง (เช่น +3.3V หรือ +VBAT) — สำหรับ MLCC เซรามิกไม่มีขั้ว แต่ Electrolytic 470µF ต้องเช็กขั้วบวก/ลบให้ถูก!',
+      'Pin 2 (-): ต่อลงกราวด์ (GND) ด้วยรู Via ที่สั้นและชิดแผ่น Pad ที่สุด',
+    ],
+    seniorTipTh: 'กฎเหล็ก Decoupling: ต้องวาง C 100nF ห่างจากขา VDD ของชิปไม่เกิน 1.5 mm และลากเส้นไฟเข้าที่ขา C ก่อนแล้วจึงต่อไปเข้าขาชิปเสมอ!',
+    pitfallTh: 'วาง C 100nF ไว้มุมบอร์ดห่างจากชิปเป็นเซนติเมตร ทำให้ความเหนี่ยวนำแฝงของลายทองแดงบล็อกการทำงานความถี่สูงจน C ไร้ประโยชน์',
+  },
+  led: {
+    roleTh: 'ไดโอดเปล่งแสงแสดงสถานะการทำงาน (Power Good, Wi-Fi Connected, หรือสถานะ Armed/Disarmed ของระบบควบคุม)',
+    specsTh: 'แรงดันตกคร่อม Vf ~2.0V–3.0V (สีเขียว/ฟ้า) • กระแสเหมาะสม 3mA–10mA (ต้องต่ออนุกรมกับตัวต้านทาน 220Ω–1kΩ เสมอ!)',
+    pinGuideTh: [
+      'Pin 1 (A - Anode ขั้วบวก): รับไฟจากขา GPIO หรือ +3.3V ผ่านตัวต้านทานจำกัดกระแส',
+      'Pin 2 (K - Cathode ขั้วลบ มักมีจุดแต้มสีเขียวใต้ท้อง): ต่อลง GND',
+    ],
+    seniorTipTh: 'ใช้ค่า R 1kΩ แทน 220Ω สำหรับไฟสถานะบนบอร์ดยุคใหม่ เพราะ LED SMD สว่างมากอยู่แล้วและช่วยประหยัดพลังงานแบตเตอรี่ได้ถึง 4 เท่า',
+    pitfallTh: 'ต่อ LED คร่อมไฟ 3.3V หรือ GPIO โดยไม่มีตัวต้านทานอนุกรม ทำให้กระแสไหลเกินพิกัดจนหลอดขาดหรือขา GPIO พัง',
+  },
+  batt: {
+    roleTh: 'ขั้วต่อแบตเตอรี่มาตรฐาน JST-PH 2.0mm สำหรับรับพลังงานหลักจากแบตเตอรี่ LiPo 1S (3.7V–4.2V) จ่ายกระแสสูงให้ทั้งระบบ',
+    specsTh: 'ระยะห่างขา Pitch 2.0mm • รองรับกระแสต่อเนื่องสูงสุด ~4A–6A (พีคสั้นๆ 8A)',
+    pinGuideTh: [
+      'Pin 1 (VBAT +): ขั้วบวกแบตเตอรี่ ต้องลากด้วยลายทองแดงกว้างพิเศษ ≥ 2.0–2.5 mm!',
+      'Pin 2 (GND -): ขั้วลบแบตเตอรี่ ต่อเข้าแผ่น Solid Ground Plane โดยตรง',
+    ],
+    seniorTipTh: 'วางที่ขอบด้านหลังของบอร์ด หันช่องเสียบออกด้านนอกเพื่อเสียบ/ถอดสายแบตง่าย และวาง Bulk Cap 470µF ดักไว้ใกล้ขั้วนี้ทันที',
+    pitfallTh: 'ไม่เขียนสกรีนเครื่องหมาย + และ − ตัวใหญ่ๆ บนแผ่น PCB หรือเช็กขั้วสายแบตสลับด้าน (แบตจีนบางยี่ห้อสลับสายแดง/ดำในหัว PH2.0!)',
+  },
+  header4: {
+    roleTh: 'ก้านต่อสายอเนกประสงค์ 4 พิน (ระยะมาตรฐาน 2.54mm / 0.1 นิ้ว) สำหรับต่อโมดูลเสริม พอร์ตดีบัก UART, I2C เสริม หรือเซนเซอร์วัดระยะทาง',
+    specsTh: 'รูเจาะชุบทองแดง Through-Hole Ø 1.0mm แข็งแรงทนแรงดึงสายไฟ ไม่หลุดลอกง่ายเหมือนแผ่นแปะ SMD',
+    pinGuideTh: [
+      'Pin 1–4 (P1–P4): กำหนดลำดับมาตรฐานแนะนำเป็น VCC, GND, SCL/TX, SDA/RX เพื่อลดโอกาสเสียบสายสลับทำโมดูลไหม้',
+    ],
+    seniorTipTh: 'วางเรียงชิดขอบบอร์ดและใส่กรอบสกรีนชื่อสัญญาณทุกขา (เช่น 3V3 / GND / SDA / SCL) ให้ชัดเจนสำหรับเวลาจิ้มวัดด้วย Logic Analyzer',
+    pitfallTh: 'วางขาไฟเลี้ยง VCC กับ GND สลับลำดับมั่วโดยไม่มีตัวอักษรสกรีนกำกับ ทำให้ตอนเสียบใช้งานจริงเผลอเสียบกลับหัว',
+  },
+  usbc: {
+    roleTh: 'พอร์ตเชื่อมต่อ USB Type-C สำหรับจ่ายไฟ 5V ชาร์จ/ทดสอบวงจร และรับ-ส่งข้อมูลความเร็วสูงเพื่ออัปโหลดเฟิร์มแวร์เข้าสู่ชิป MCU',
+    specsTh: 'VBUS 5V • สายสัญญาณคู่ขนาน D+/D- (USB 2.0 480Mbps / Full-Speed 12Mbps)',
+    pinGuideTh: [
+      'Pin 1 (VBUS): ไฟบวก +5V จากสาย USB (ต่อเข้าขา VIN ของ LDO 3.3V ผ่านไดโอดกันไฟย้อน)',
+      'Pin 2–3 (D- / D+): คู่สายสัญญาณข้อมูล เดินขนานชิดกันเข้าชิป ESD แล้วเข้า MCU',
+      'Pin 4 (CC1/CC2): ต้องต่อตัวต้านทาน 5.1kΩ ลง GND เพื่อขอไฟ 5V จากหัวชาร์จ USB-C PD!',
+      'Pin 5 (GND): กราวด์หลักและโครงโลหะยึดพอร์ต',
+    ],
+    seniorTipTh: 'วางยื่นขอบพอร์ตออกเสมอแนวเส้นขอบบอร์ด (Edge.Cuts) พอดีเพื่อเสียบหัวสายไม่ติด และวางชิปกันไฟสถิต TVS ESD (USBLC6) ดักชิดพอร์ตที่สุด',
+    pitfallTh: 'ลืมใส่ R 5.1kΩ ลง GND ที่ขา CC1 และ CC2 ทำให้เสียบสาย USB-C to C จากโน้ตบุ๊กรุ่นใหม่แล้วไม่มีไฟ 5V จ่ายออกมาเลย!',
+  },
+};
+
+export function getContextualValueHint(type: string, rawVal: string): string | null {
+  const v = rawVal.trim().toLowerCase();
+  if (type === 'resistor') {
+    if (v.includes('10k')) return 'ค่า 10kΩ เหมาะสำหรับทำ Pull-down ขา Gate ของ MOSFET หรือ Pull-up ขา EN';
+    if (v === '22' || v === '22r' || v === '22ω' || v === '33' || v === '47') {
+      return `ค่า ${rawVal} เหมาะสำหรับทำ Gate Stopper อนุกรมหน้าขา Gate ลดคลื่นสั่น Ringing!`;
+    }
+    if (v.includes('5.1k') || v.includes('5k1')) return 'ค่า 5.1kΩ ใช้ต่อขา CC1 / CC2 ของพอร์ต USB-C ลง GND เพื่อขอไฟ 5V';
+    if (v.includes('4.7k') || v.includes('4k7')) return 'ค่า 4.7kΩ เหมาะที่สุดสำหรับทำ Pull-up สายสัญญาณ I2C (SDA / SCL) เข้ากับไฟ 3.3V';
+    if (v.includes('100k')) return 'ค่า 100kΩ นิยมใช้คู่กัน 2 ตัวทำวงจรแบ่งแรงดัน (Voltage Divider) วัดไฟแบตเข้าขา ADC';
+    if (v.includes('220') || v.includes('330') || v === '1k') return `ค่า ${rawVal} เหมาะสำหรับต่ออนุกรมจำกัดกระแสให้หลอดไฟ LED`;
+  }
+  if (type === 'capacitor') {
+    if (v.includes('100n') || v.includes('0.1u')) return 'ค่า 100nF ใช้เป็น High-Frequency Decoupling — ต้องวางชิดขา VDD ของชิป ≤ 1.5 mm!';
+    if (v.includes('10u') || v.includes('4.7u')) return 'ค่า 10µF ใช้กรองไฟหน้า/หลัง LDO หรือวางมุมบอร์ดเป็น HF Bypass ของ MOSFET';
+    if (v.includes('470u') || v.includes('220u')) return 'ค่า 470µF เป็น Bulk Reservoir Cap ดักไฟตกวูบ — วางใกล้ขั้วแบตเตอรี่ PH2.0!';
+  }
+  return null;
+}
+
 export function getTemplate(type: string): ComponentTemplate {
   return COMPONENT_LIBRARY.find((c) => c.type === type) || COMPONENT_LIBRARY[5];
 }
@@ -1208,12 +1357,21 @@ ${viaLines.join('\n')}
         ctx.fill();
       }
 
-      // Silkscreen Designator & Value
+      // Silkscreen Designator & Pin Names when selected / zoomed in
       if (this.showSilk) {
         ctx.fillStyle = '#f8fafc';
         ctx.font = `700 ${Math.max(9, Math.min(12, this.zoom * 0.78))}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.fillText(c.ref, 0, 3);
+      }
+
+      if (isSel && this.zoom >= 10.5) {
+        ctx.fillStyle = '#fde047';
+        ctx.font = '600 8.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        for (const p of tpl.pads) {
+          ctx.fillText(p.name, p.dx * this.zoom, p.dy * this.zoom + 2.5);
+        }
       }
 
       ctx.restore();
